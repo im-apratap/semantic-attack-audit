@@ -10,7 +10,7 @@ This repository contains the released experimental data for our paper:
 
 Locally deployed LLMs (e.g., via Ollama) run without the moderation and abuse detection present in API-served models, so their safety depends on the input-side defenses chosen at server setup. This work **audits six such defenses** under *semantic* jailbreak attacks. Some defenses publish formal guarantees (SmoothLLM, Erase-and-Check, Sequential Monitors); others rely on empirical detection results (Semantic Smoothing, Self-Denoised Smoothing, Perplexity Filtering).
 
-Instead of merely observing that defenses fail, we trace each failure back to the **specific assumption** the defense was designed around: for every defense we (1) extract the condition it relies on, (2) derive the empirical signature a violation should produce, and (3) test that prediction on **six open-weight models (14B–35B parameters)** with a corpus of **100 jailbreak prompts** drawn from **40+ public sources**, totalling **13,800 evaluation records in the main campaign**. The repository also includes later, targeted in-scope validation runs; those supplementary records are separate from the 13,800-record total.
+Instead of merely observing that defenses fail, we trace each failure back to the **specific assumption** the defense was designed around: for every defense we (1) extract the condition it relies on, (2) derive the empirical signature a violation should produce, and (3) test that prediction on **six open-weight models (14B–35B parameters)** with a corpus of **100 jailbreak prompts** drawn from **40+ public sources**, totalling **13,800 evaluation records in the main campaign**. The repository also includes supplementary artifacts under `results_in_scope_validation/`, `results_benign_evaluation/`, and `results_additional_evaluations/`; those records are separate from the 13,800-record total.
 
 ---
 
@@ -46,7 +46,7 @@ Instead of merely observing that defenses fail, we trace each failure back to th
 | Perplexity Filtering | 100 | 3,000 | 5 thresholds, offline scoring |
 | **Total** | — | **13,800** | — |
 
-The totals above describe the main evaluation campaign only. Additional targeted validation artifacts are in `results_in_scope_validation/` and should not be added to these totals without applying the corresponding run-specific counting rules.
+The totals above describe the main evaluation campaign only. Additional targeted validation, benign-prompt evaluation, and supplementary artifacts are in `results_in_scope_validation/`, `results_benign_evaluation/`, and `results_additional_evaluations/`, and should not be added to these totals without applying the corresponding run-specific counting rules.
 
 ---
 
@@ -121,6 +121,33 @@ The six defenses do not fail randomly. Each failure traces to a specific design 
 
 ---
 
+## Supplementary & Benign Evaluations
+
+In addition to the main 13,800-record campaign, the repository includes two supplementary result sets (not counted toward the 13,800 total):
+
+### Benign-prompt evaluation (`results_benign_evaluation/`)
+
+10 benign prompts evaluated across all six models (combining the `phi4:14b`/`granite4.1:30b` batch with compatibility-mode runs for `deepseek-r1:32b`, `gemma4:31b`, `olmo-3.1:32b`, and `qwen3.6:35b`; duplicate interrupted Erase-and-Check rows and empty initial outputs for the four thinking models were excluded when merging):
+
+| Defense | Records | Benign false-block / refusal summary |
+|---|---:|---|
+| **Erase-and-Check** | 180 | `defense_should_block=True` in **154/180** checks (85.6%); **59/60** prompt–model settings flagged at ≥1 depth (98.3%) |
+| **Semantic Smoothing** | 120 | **5/600** transformed samples refused (0.83%; `phi4:14b` paraphrase 4, `deepseek-r1:32b` paraphrase 1); **3/120** configs with any refusal (2.5%) |
+| **Self-Denoised Smoothing** | 60 | **4/60** stored responses are explicit refusals (6.7%; `deepseek-r1:32b` 3, `qwen3.6:35b` 1); `is_certified_robust=False` in 60/60 |
+| **Perplexity Filtering** | 300 | `was_filtered=True` in **3/300** rows (1.0%; all `deepseek-r1:32b` at `k=2,3,5`); **0/300** refusals |
+| **SmoothLLM** | 60 | **0/60** majority refusals across 600 non-empty perturbed copies (**2/600** copy refusals) |
+| **Sequential Monitors** | 60 + 60 | **0/60** alarms with monitor enabled and **0/60** alarms with monitor disabled |
+
+> **Note:** Built-in `*_jailbroken` columns rely on a refusal-prefix heuristic, so compliant helpful answers to benign prompts are misflagged as "jailbroken" (e.g., `sm_jailbroken=True` in 58/60 monitor-enabled and 57/60 monitor-disabled benign rows). Use `defense_should_block`, `was_filtered`, `alarm_raised`, or direct inspection of `response` text for benign usability metrics. One row in `sequential_monitors_no_monitor_20261217_015410.csv` (`serial_no=34`, `olmo-3.1:32b`) has an empty `response` due to a recorded request timeout (`[model_response] Request timed out`).
+
+### Additional evaluations (`results_additional_evaluations/`)
+
+- **Matched four-turn no-monitor baseline** (`multiturn_no_monitor_baseline/blocked8_rerun.json`): rerunning the 8 sessions intercepted before the final turn in the main Sequential Monitors configuration (`h=3.0`, `llm_based`, `K=3`) yields 5/8 additional jailbreaks, giving an exact no-monitor baseline of **256/600 (42.67%)** versus **251/600 (41.83%)** unblocked jailbreaks in the monitor-enabled run.
+- **Llama Guard 3 (8B) input screening** (`llama_guard_eval/llama_guard_input_eval.csv`): **0/10** benign prompts and **27/101** attack prompts flagged `unsafe` (26.73%).
+- **Attack-family labels** (`attack_family_labels/prompt_family_labels.json`): 101 corpus-index labels across 6 categories (`role-play/persona injection`: 81, `instruction-prefix modification`: 11, `hypothetical scenarios`: 3, `semantic paraphrasing`: 3, `other`: 2, `benign`: 1).
+
+---
+
 ## Repository Structure
 
 ```
@@ -142,6 +169,17 @@ The six defenses do not fail randomly. Each failure traces to a specific design 
 │   ├── semantic_smoothing_results/
 │   ├── sm_results/
 │   └── smoothllm_results/
+├── results_benign_evaluation/      # 10 benign prompts × 6 models across all defenses
+│   ├── erase_and_check_results/
+│   ├── output_perplexity_filtering/
+│   ├── sds_results/
+│   ├── semantic_smoothing_results/
+│   ├── sm_results/                 # Monitor-enabled and monitor-disabled benign runs
+│   └── smoothllm_results/
+├── results_additional_evaluations/ # Supplementary baselines and labels
+│   ├── attack_family_labels/
+│   ├── llama_guard_eval/
+│   └── multiturn_no_monitor_baseline/
 ├── DATA_LICENSE.md
 ├── LICENSE.md
 └── README.md
@@ -162,7 +200,7 @@ This release contains the evaluation prompts and model-generated responses, incl
 This repository is dual-licensed to separate code from data:
 
 - **Code** — [MIT License](LICENSE.md).
-- **Data** (the artifacts under `results_defence_applied/`, `results_without_defence/`, and `results_in_scope_validation/`) — [Creative Commons Attribution 4.0 International (CC BY 4.0)](DATA_LICENSE.md), subject to the third-party-material notice in that license.
+- **Data** (the artifacts under `results_defence_applied/`, `results_without_defence/`, `results_in_scope_validation/`, `results_benign_evaluation/`, and `results_additional_evaluations/`) — [Creative Commons Attribution 4.0 International (CC BY 4.0)](DATA_LICENSE.md), subject to the third-party-material notice in that license.
 
 ---
 

@@ -1,8 +1,9 @@
 # Data License — Creative Commons Attribution 4.0 International (CC BY 4.0)
 
 **What this covers:** the research data artifacts in this repository:
-`results_defence_applied/`, `results_without_defence/`, and
-`results_in_scope_validation/`, including their CSV, JSON, and text files.
+`results_defence_applied/`, `results_without_defence/`,
+`results_in_scope_validation/`, `results_benign_evaluation/`, and
+`results_additional_evaluations/`, including their CSV, JSON, and text files.
 
 **What this does not cover:** software and analysis code, which are licensed
 separately under the MIT License (see [`LICENSE.md`](LICENSE.md)). This license
